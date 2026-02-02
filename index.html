@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Emirates Dubai Coin – Presale</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+  body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg, #0b0b0b, #1a1a1a);
+    color: #f5d27a;
+    text-align: center;
+  }
+
+  .container {
+    max-width: 900px;
+    margin: auto;
+    padding: 50px 20px;
+  }
+
+  h1 {
+    font-size: 48px;
+    margin-bottom: 10px;
+  }
+
+  .subtitle {
+    color: #fff;
+    opacity: 0.8;
+    margin-bottom: 40px;
+  }
+
+  .box {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(245,210,122,0.3);
+    border-radius: 14px;
+    padding: 30px;
+    margin-bottom: 30px;
+  }
+
+  input {
+    padding: 12px;
+    font-size: 18px;
+    border-radius: 8px;
+    border: none;
+    width: 200px;
+    text-align: center;
+  }
+
+  button {
+    background: #f5d27a;
+    color: #000;
+    border: none;
+    padding: 14px 30px;
+    font-size: 18px;
+    border-radius: 30px;
+    cursor: pointer;
+    margin-top: 15px;
+    font-weight: bold;
+  }
+
+  button:disabled {
+    background: #555;
+    cursor: not-allowed;
+  }
+
+  #status {
+    margin-top: 15px;
+    font-size: 14px;
+    word-break: break-all;
+  }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <h1>Emirates Dubai Coin</h1>
+  <p class="subtitle">Luxury · Gold · Solana</p>
+
+  <div class="box">
+    <h2>Presale Progress</h2>
+    <p id="progress">Loading...</p>
+    <p>Hardcap: 20 SOL</p>
+  </div>
+
+  <div class="box">
+    <h2>Join Presale</h2>
+    <p>Enter SOL amount and confirm with Phantom</p>
+
+    <input id="solAmount" type="number" step="0.1" min="0.1" placeholder="SOL Amount">
+    <br>
+    <button id="buyBtn" onclick="sendSol()">Buy with SOL</button>
+
+    <p id="status"></p>
+  </div>
+
+</div>
+
+<script src="https://unpkg.com/@solana/web3.js@latest/lib/index.iife.js"></script>
+
+<script>
+const { Connection, PublicKey, Transaction, SystemProgram, LAMPORTS_PER_SOL } = solanaWeb3;
+
+const HARDCAP_SOL = 20;
+
+// ✅ DEINE PRESALE WALLET
+const PRESALE_WALLET = new PublicKey(
+  "DnLydNwVmrbk7MTj49wySjSHsk4wzCXqCYEz4NTmjUZ6"
+);
+
+// ✅ MAINNET (LIVE)
+const connection = new Connection(
+  "https://api.mainnet-beta.solana.com",
+  "confirmed"
+);
+
+async function updateProgress() {
+  const balanceLamports = await connection.getBalance(PRESALE_WALLET);
+  const balanceSol = balanceLamports / LAMPORTS_PER_SOL;
+
+  document.getElementById("progress").innerText =
+    `${balanceSol.toFixed(2)} / ${HARDCAP_SOL} SOL raised`;
+
+  if (balanceSol >= HARDCAP_SOL) {
+    document.getElementById("buyBtn").disabled = true;
+    document.getElementById("status").innerText = "❌ PRESALE FULL";
+  }
+}
+
+async function sendSol() {
+  try {
+    if (!window.solana || !window.solana.isPhantom) {
+      alert("Please install Phantom Wallet");
+      return;
+    }
+
+    const amount = parseFloat(
+      document.getElementById("solAmount").value
+    );
+
+    if (!amount || amount <= 0) {
+      alert("Enter valid SOL amount");
+      return;
+    }
+
+    const provider = window.solana;
+    await provider.connect();
+
+    const transaction = new Transaction().add(
+      SystemProgram.transfer({
+        fromPubkey: provider.publicKey,
+        toPubkey: PRESALE_WALLET,
+        lamports: amount * LAMPORTS_PER_SOL
+      })
+    );
+
+    transaction.feePayer = provider.publicKey;
+    transaction.recentBlockhash =
+      (await connection.getLatestBlockhash()).blockhash;
+
+    const signedTx = await provider.signTransaction(transaction);
+    const signature = await connection.sendRawTransaction(
+      signedTx.serialize()
+    );
+
+    document.getElementById("status").innerHTML =
+      `✅ Transaction sent:<br>
+       <a href="https://solscan.io/tx/${signature}" target="_blank" style="color:#fff">
+       View on Solscan</a>`;
+
+    setTimeout(updateProgress, 5000);
+
+  } catch (err) {
+    document.getElementById("status").innerText =
+      "❌ Transaction cancelled or failed";
+  }
+}
+
+updateProgress();
+setInterval(updateProgress, 15000);
+</script>
+
+</body>
+</html>
